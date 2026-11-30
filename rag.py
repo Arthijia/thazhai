@@ -1,3 +1,4 @@
+from llm import ask
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -27,3 +28,14 @@ def search(chunks, question, k=3):
     scores = cosine_similarity(matrix[-1], matrix[:-1])[0]
     top = scores.argsort()[::-1][:k]
     return [chunks[i] for i in top if scores[i] > 0]
+
+def answer(question, hits):
+    if not hits:
+        return "I couldn't find this in the uploaded documents."
+    context = "\n\n".join(f"[{h['source']}, page {h['page']}]\n{h['text']}" for h in hits)
+    prompt = (
+        "Answer ONLY from the context below. Cite sources like [file, page N]. "
+        "If the answer is not in the context, say you couldn't find it.\n\n"
+        f"Context:\n{context}\n\nQuestion: {question}"
+    )
+    return ask(prompt)

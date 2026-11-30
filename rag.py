@@ -29,13 +29,19 @@ def search(chunks, question, k=3):
     top = scores.argsort()[::-1][:k]
     return [chunks[i] for i in top if scores[i] > 0]
 
-def answer(question, hits):
+def answer(question, hits, lang="English"):
     if not hits:
         return "I couldn't find this in the uploaded documents."
     context = "\n\n".join(f"[{h['source']}, page {h['page']}]\n{h['text']}" for h in hits)
     prompt = (
-        "Answer ONLY from the context below. Cite sources like [file, page N]. "
+        f"Reply in {lang}. Answer ONLY from the context below. Cite sources like [file, page N]. "
         "If the answer is not in the context, say you couldn't find it.\n\n"
         f"Context:\n{context}\n\nQuestion: {question}"
     )
     return ask(prompt)
+
+def to_english(question):
+    if question.isascii():
+        return question
+    return ask("Translate to English. Output only the translation:\n" + question)
+

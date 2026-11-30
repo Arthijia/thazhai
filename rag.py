@@ -1,3 +1,6 @@
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
 from pypdf import PdfReader
 
 def read_pdf(file):
@@ -7,3 +10,20 @@ def read_pdf(file):
         text = page.extract_text() or ""
         pages.append({"source": file.name, "page": i, "text": text})
     return pages
+
+def make_chunks(pages, size=800):
+    chunks = []
+    for p in pages:
+        t = p["text"]
+        for i in range(0, len(t), size):
+            piece = t[i:i + size].strip()
+            if piece:
+                chunks.append({"source": p["source"], "page": p["page"], "text": piece})
+    return chunks
+
+def search(chunks, question, k=3):
+    texts = [c["text"] for c in chunks]
+    matrix = TfidfVectorizer(stop_words="english").fit_transform(texts + [question])
+    scores = cosine_similarity(matrix[-1], matrix[:-1])[0]
+    top = scores.argsort()[::-1][:k]
+    return [chunks[i] for i in top if scores[i] > 0]

@@ -40,8 +40,8 @@ def answer(question, hits, lang="English"):
     )
     return ask(prompt)
 
-def to_english(question):
-    if question.isascii():
+def to_english(question, lang="English"):
+    if lang == "English" and question.isascii():
         return question
-    return ask("Translate to English. Output only the translation:\n" + question)
+    return ask("Translate to English. If it is already English, return it unchanged. Output only the text:\n" + question)
 

@@ -5,14 +5,22 @@ st.title("Thazhai")
 files = st.file_uploader("Upload PDFs", type="pdf", accept_multiple_files=True)
 question = st.text_input("Ask a question")
 lang = st.selectbox("Answer language", ["English", "Tamil", "Hindi"])
-if st.button("Ask") and files and question:
-    pages = [p for f in files for p in read_pdf(f)]
-    hits = search(make_chunks(pages), to_english(question))
+if st.button("Ask"):
+    if not files or not question.strip():
+        st.warning("Upload a PDF and type a question first.")
+        st.stop()
     try:
+        pages = [p for f in files for p in read_pdf(f)]
+        chunks = make_chunks(pages)
+        if not chunks:
+            st.warning("No readable text found. The PDF may be scanned or blank.")
+            st.stop()
+        hits = search(chunks, to_english(question))
         with st.spinner("Thinking..."):
             st.write(answer(question, hits, lang))
     except Exception:
-        st.error("Gemini is busy or the limit was reached. Wait a minute and try again.")
+        st.error("Something went wrong. Check the PDF, or wait a minute if Gemini is busy.")
+        st.stop()
     with st.expander("Sources"):
         for h in hits:
             st.write(f"**{h['source']} - page {h['page']}**")

@@ -1,4 +1,5 @@
 import streamlit as st
+import styles
 from rag import read_pdf, make_chunks, search, answer, to_english
 
 LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi",
@@ -7,7 +8,8 @@ LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali
          "Polish", "Swedish", "Greek", "Turkish", "Arabic", "Persian", "Hebrew", "Swahili",
          "Chinese", "Japanese", "Korean", "Vietnamese", "Thai", "Indonesian", "Malay", "Other..."]
 
-st.title("Thazhai")
+st.set_page_config(page_title="Thazhai", page_icon="🌿")
+styles.apply()
 files = st.file_uploader("Upload PDFs", type="pdf", accept_multiple_files=True)
 question = st.text_input("Ask a question")
 lang = st.selectbox("Answer language", LANGS)

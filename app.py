@@ -1,6 +1,7 @@
 import streamlit as st
 import styles
 import library
+import alerts
 from rag import read_pdf, make_chunks, search, answer, to_english
 
 LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi",
@@ -42,12 +43,15 @@ if st.button("Ask"):
         if not chunks:
             st.warning("No documents found for this jurisdiction yet.")
             st.stop()
-        hits = search(chunks, to_english(question, lang))
+        q_en = to_english(question, lang)
+        hits = search(chunks, q_en)
         with st.spinner("Thinking..."):
             reply = answer(question, hits, lang)
     except Exception:
         st.error("Something went wrong. Check the PDF, or wait a minute if Gemini is busy.")
         st.stop()
+    for name, msg in alerts.check(q_en):
+        st.warning(f"**{name}:** {msg}")
     with st.container(border=True):
         st.markdown(reply)
     with st.expander("Sources"):

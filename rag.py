@@ -23,12 +23,18 @@ def make_chunks(pages, size=800, overlap=150):
                                "region": p.get("region", "Uploaded")})
     return chunks
 
-def search(chunks, question, k=5):
+def search(chunks, question, k=6, nxt=5):
     texts = [c["text"] for c in chunks]
-    matrix = TfidfVectorizer(stop_words="english").fit_transform(texts + [question])
+    vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
+    matrix = vec.fit_transform(texts + [question])
     scores = cosine_similarity(matrix[-1], matrix[:-1])[0]
-    top = scores.argsort()[::-1][:k]
-    return [chunks[i] for i in top if scores[i] > 0]
+    top = [i for i in scores.argsort()[::-1][:k] if scores[i] > 0]
+    keep = set()
+    for i in top:
+        for j in range(i, min(i + nxt + 1, len(chunks))):
+            if chunks[j]["source"] == chunks[i]["source"]:
+                keep.add(j)
+    return [chunks[j] for j in sorted(keep)]
 
 def answer(question, hits, lang="English"):
     if not hits:

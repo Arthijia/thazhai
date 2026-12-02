@@ -1,5 +1,6 @@
 import streamlit as st
 import styles
+import library
 from rag import read_pdf, make_chunks, search, answer, to_english
 
 LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi",
@@ -10,20 +11,26 @@ LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali
 
 st.set_page_config(page_title="Thazhai", page_icon="🌿")
 styles.apply()
-files = st.file_uploader("Upload PDFs", type="pdf", accept_multiple_files=True)
+
+@st.cache_data
+def lib_chunks():
+    return make_chunks(library.load_library())
+
+region = st.radio("Jurisdiction", ["India", "International", "Both"], horizontal=True)
+files = st.file_uploader("Add your own PDFs (optional)", type="pdf", accept_multiple_files=True)
 question = st.text_input("Ask a question")
 lang = st.selectbox("Answer language", LANGS)
 if lang == "Other...":
     lang = st.text_input("Type your language") or "English"
 if st.button("Ask"):
-    if not files or not question.strip():
-        st.warning("Upload a PDF and type a question first.")
+    if not question.strip():
+        st.warning("Type a question first.")
         st.stop()
     try:
-        pages = [p for f in files for p in read_pdf(f)]
-        chunks = make_chunks(pages)
+        chunks = [c for c in lib_chunks() if region == "Both" or c["region"] == region]
+        chunks += make_chunks([p for f in files for p in read_pdf(f)])
         if not chunks:
-            st.warning("No readable text found. The PDF may be scanned or blank.")
+            st.warning("No documents found for this jurisdiction yet.")
             st.stop()
         hits = search(chunks, to_english(question, lang))
         with st.spinner("Thinking..."):
@@ -33,5 +40,10 @@ if st.button("Ask"):
         st.stop()
     with st.expander("Sources"):
         for h in hits:
-            st.write(f"**{h['source']} - page {h['page']}**")
+            st.write(f"**{h['source']} - page {h['page']}** ({h['region']})")
             st.write(h["text"])
+st.caption("Thazhai helps you find and understand provisions in official documents. "
+           "Every answer is cited to the page, so you can check it against the source. "
+           "It guides your research and does not replace expert advice. "
+           "For filing, compliance or any final decision, please consult a registered "
+           "patent attorney or an AYUSH regulatory expert.")

@@ -19,7 +19,8 @@ def make_chunks(pages, size=800):
         for i in range(0, len(t), size):
             piece = t[i:i + size].strip()
             if piece:
-                chunks.append({"source": p["source"], "page": p["page"], "text": piece})
+                chunks.append({"source": p["source"], "page": p["page"], "text": piece,
+                               "region": p.get("region", "Uploaded")})
     return chunks
 
 def search(chunks, question, k=3):
@@ -44,4 +45,3 @@ def to_english(question, lang="English"):
     if lang == "English" and question.isascii():
         return question
     return ask("Translate to English. If it is already English, return it unchanged. Output only the text:\n" + question)
-

@@ -2,6 +2,7 @@ import streamlit as st
 import styles
 import library
 import alerts
+import locker
 from rag import read_pdf, make_chunks, search, answer, to_english
 
 LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi",
@@ -27,29 +28,23 @@ st.markdown("""
 def lib_chunks():
     return make_chunks(library.load_library())
 
-region = st.radio("Jurisdiction", ["India", "International", "Both"], horizontal=True)
-files = st.file_uploader("Add your own PDFs (optional)", type="pdf", accept_multiple_files=True)
-question = st.text_input("Ask a question")
-lang = st.selectbox("Answer language", LANGS)
-if lang == "Other...":
-    lang = st.text_input("Type your language") or "English"
-if st.button("Ask"):
+def run_ask(region, files, question, lang):
     if not question.strip():
         st.warning("Type a question first.")
-        st.stop()
+        return
     try:
         chunks = [c for c in lib_chunks() if region == "Both" or c["region"] == region]
         chunks += make_chunks([p for f in files for p in read_pdf(f)])
         if not chunks:
             st.warning("No documents found for this jurisdiction yet.")
-            st.stop()
+            return
         q_en = to_english(question, lang)
         hits = search(chunks, q_en)
         with st.spinner("Thinking..."):
             reply = answer(question, hits, lang)
     except Exception:
         st.error("Something went wrong. Check the PDF, or wait a minute if Gemini is busy.")
-        st.stop()
+        return
     for name, msg in alerts.check(q_en):
         st.warning(f"**{name}:** {msg}")
     with st.container(border=True):
@@ -58,6 +53,44 @@ if st.button("Ask"):
         for h in hits:
             st.write(f"**{h['source']} - page {h['page']}** ({h['region']})")
             st.write(h["text"])
+
+tab_ask, tab_lock = st.tabs(["Ask Thazhai", "Invention Locker"])
+
+with tab_ask:
+    region = st.radio("Jurisdiction", ["India", "International", "Both"], horizontal=True)
+    files = st.file_uploader("Add your own PDFs (optional)", type="pdf", accept_multiple_files=True)
+    question = st.text_input("Ask a question")
+    lang = st.selectbox("Answer language", LANGS)
+    if lang == "Other...":
+        lang = st.text_input("Type your language") or "English"
+    if st.button("Ask"):
+        run_ask(region, files, question, lang)
+
+with tab_lock:
+    st.write("Register an invention idea and get a tamper-evident SHA-256 fingerprint with a UTC timestamp. "
+             "Your text is **not stored** anywhere. Keep the receipt safe.")
+    title = st.text_input("Invention title", key="lt")
+    desc = st.text_area("Describe your invention", key="ld", height=150)
+    if st.button("Lock it"):
+        if not title.strip() or not desc.strip():
+            st.warning("Enter a title and a description.")
+        else:
+            rec = locker.lock(title, desc)
+            receipt = (f"Thazhai Invention Receipt\nTitle: {rec['title']}\n"
+                       f"Locked at: {rec['time']}\nSHA-256: {rec['hash']}\n")
+            st.success("Locked. Download and keep this receipt.")
+            st.code(receipt)
+            st.download_button("Download receipt", receipt, file_name="thazhai_receipt.txt")
+    st.subheader("Verify a receipt")
+    v_title = st.text_input("Title", key="vt")
+    v_desc = st.text_area("Description", key="vd", height=120)
+    v_hash = st.text_input("SHA-256 from the receipt", key="vh")
+    if st.button("Verify"):
+        if locker.make_hash(v_title, v_desc) == (v_hash.split() or [""])[-1].lower():
+            st.success("Match: this is exactly what was locked.")
+        else:
+            st.error("No match: the title or text differs from what was locked.")
+
 st.caption("Thazhai helps you find and understand provisions in official documents. "
            "Every answer is cited to the page, so you can check it against the source. "
            "It guides your research and does not replace expert advice. "

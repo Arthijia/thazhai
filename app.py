@@ -11,6 +11,16 @@ LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali
 
 st.set_page_config(page_title="Thazhai", page_icon="🌿")
 styles.apply()
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Lora:wght@400;600&display=swap');
+[data-testid="stVerticalBlockBorderWrapper"] {background: rgba(27,58,42,.6); backdrop-filter: blur(12px);
+  border: 1px solid #D9B27C66; border-radius: 20px; padding: 1rem 1.4rem; box-shadow: 0 8px 40px #000000aa;}
+[data-testid="stVerticalBlockBorderWrapper"] p, [data-testid="stVerticalBlockBorderWrapper"] li {
+  font-family: 'Lora', serif; font-size: 1.08rem; line-height: 1.85; color: #F3E6C8;}
+[data-testid="stVerticalBlockBorderWrapper"] strong {color: #D9B27C;}
+</style>
+""", unsafe_allow_html=True)
 
 @st.cache_data
 def lib_chunks():
@@ -34,10 +44,12 @@ if st.button("Ask"):
             st.stop()
         hits = search(chunks, to_english(question, lang))
         with st.spinner("Thinking..."):
-            st.write(answer(question, hits, lang))
+            reply = answer(question, hits, lang)
     except Exception:
         st.error("Something went wrong. Check the PDF, or wait a minute if Gemini is busy.")
         st.stop()
+    with st.container(border=True):
+        st.markdown(reply)
     with st.expander("Sources"):
         for h in hits:
             st.write(f"**{h['source']} - page {h['page']}** ({h['region']})")

@@ -23,17 +23,28 @@ def make_chunks(pages, size=800, overlap=150):
                                "region": p.get("region", "Uploaded")})
     return chunks
 
-def search(chunks, question, k=6, nxt=5):
+def expand(question):
+    try:
+        return question + " " + ask(
+            "List 12 keywords or short phrases that statutes and treaties would use to answer this "
+            "question (for example: not an invention, not patentable, prior informed consent, "
+            "traditional knowledge, exclusion). One line, comma separated, no explanation.\n" + question)
+    except Exception:
+        return question
+
+def search(chunks, query, per_doc=3, nxt=2):
     texts = [c["text"] for c in chunks]
     vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
-    matrix = vec.fit_transform(texts + [question])
+    matrix = vec.fit_transform(texts + [query])
     scores = cosine_similarity(matrix[-1], matrix[:-1])[0]
-    top = [i for i in scores.argsort()[::-1][:k] if scores[i] > 0]
     keep = set()
-    for i in top:
-        for j in range(i, min(i + nxt + 1, len(chunks))):
-            if chunks[j]["source"] == chunks[i]["source"]:
-                keep.add(j)
+    for s in {c["source"] for c in chunks}:
+        idx = [i for i, c in enumerate(chunks) if c["source"] == s and scores[i] > 0]
+        idx.sort(key=lambda i: scores[i], reverse=True)
+        for i in idx[:per_doc]:
+            for j in range(max(i - 1, 0), min(i + nxt + 1, len(chunks))):
+                if chunks[j]["source"] == s:
+                    keep.add(j)
     return [chunks[j] for j in sorted(keep)]
 
 def answer(question, hits, lang="English"):
@@ -41,11 +52,14 @@ def answer(question, hits, lang="English"):
         return "I couldn't find this in the uploaded documents."
     context = "\n\n".join(f"[{h['source']}, page {h['page']}]\n{h['text']}" for h in hits)
     prompt = (
-        f"Reply in {lang}, formatted in Markdown: a one-line summary first, then short bullet points "
-        "with the key terms in **bold**. End every bullet with its citation like [file, page N]. "
-        "Answer ONLY from the context below. If the context covers only part of the question, "
-        "or a list may continue in other sections, say so clearly. "
-        "If the answer is not in the context, say you couldn't find it.\n\n"
+        f"Reply in {lang}, formatted in Markdown. You are a careful legal research assistant. "
+        "Rules: (1) Use ONLY the context below. (2) Stay as close as possible to the exact wording of the "
+        "provisions; never add your own conclusion, generalisation or advice. (3) Begin with one neutral "
+        "sentence saying what the cited provisions say, using words like 'provides', 'states' or 'requires', "
+        "and never words like 'generally', 'usually' or 'always'. (4) Then give short bullet points with key "
+        "terms in **bold**, each ending with its citation like [file, page N]. (5) If the context covers only "
+        "part of the question, answer that part and name the part not covered. (6) If a list may continue in "
+        "other sections, say so. (7) If nothing relevant is in the context, say you couldn't find it.\n\n"
         f"Context:\n{context}\n\nQuestion: {question}"
     )
     return ask(prompt)

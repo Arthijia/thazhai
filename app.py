@@ -3,7 +3,7 @@ import styles
 import library
 import alerts
 import locker
-from rag import read_pdf, make_chunks, search, answer, to_english
+from rag import read_pdf, make_chunks, search, answer, to_english, expand
 
 LANGS = ["English", "Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi",
          "Gujarati", "Punjabi", "Odia", "Assamese", "Urdu", "Nepali", "Sinhala", "Sanskrit",
@@ -39,7 +39,7 @@ def run_ask(region, files, question, lang):
             st.warning("No documents found for this jurisdiction yet.")
             return
         q_en = to_english(question, lang)
-        hits = search(chunks, q_en)
+        hits = search(chunks, expand(q_en))
         with st.spinner("Thinking..."):
             reply = answer(question, hits, lang)
     except Exception:
@@ -54,7 +54,27 @@ def run_ask(region, files, question, lang):
             st.write(f"**{h['source']} - page {h['page']}** ({h['region']})")
             st.write(h["text"])
 
-tab_ask, tab_lock = st.tabs(["Ask Thazhai", "Invention Locker"])
+def run_compare(question, lang):
+    if not question.strip():
+        st.warning("Type a question first.")
+        return
+    try:
+        with st.spinner("Comparing India and International..."):
+            ex = expand(to_english(question, lang))
+            allc = lib_chunks()
+            results = {}
+            for reg in ("India", "International"):
+                hits = search([c for c in allc if c["region"] == reg], ex)
+                results[reg] = answer(question, hits, lang)
+    except Exception:
+        st.error("Something went wrong. Wait a minute if Gemini is busy.")
+        return
+    for reg, text in results.items():
+        st.subheader(reg)
+        with st.container(border=True):
+            st.markdown(text)
+
+tab_ask, tab_cmp, tab_lock = st.tabs(["Ask Thazhai", "Compare Regimes", "Invention Locker"])
 
 with tab_ask:
     region = st.radio("Jurisdiction", ["India", "International", "Both"], horizontal=True)
@@ -65,6 +85,13 @@ with tab_ask:
         lang = st.text_input("Type your language") or "English"
     if st.button("Ask"):
         run_ask(region, files, question, lang)
+
+with tab_cmp:
+    st.write("Ask once and see what Indian law and international instruments each say, one after the other.")
+    cq = st.text_input("Question to compare", key="cq")
+    clang = st.selectbox("Answer language", LANGS[:-1], key="cl")
+    if st.button("Compare"):
+        run_compare(cq, clang)
 
 with tab_lock:
     st.write("Register an invention idea and get a tamper-evident SHA-256 fingerprint with a UTC timestamp. "
